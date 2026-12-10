@@ -2,8 +2,8 @@
 title: "Next.js API を Hono v5 + Vercel で切り出す — 2 つのハマりポイント込み"
 tags: ["Next.js", "TypeScript", "Vercel", "個人開発", "API"]
 published: true
-qiita_id:
-qiita_url:
+qiita_id: "8df44bac4399f39f3cfb"
+qiita_url: "https://qiita.com/Cosoado/items/8df44bac4399f39f3cfb"
 ---
 
 > Cosoado Lab Blog 同時掲載予定: https://cosoado-lab.com/blog/hono-vercel-edge-api-split/
