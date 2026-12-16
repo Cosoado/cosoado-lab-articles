@@ -23,7 +23,10 @@ Zenn 用は [SCHEDULED_PROMPT_ZENN.md](./SCHEDULED_PROMPT_ZENN.md)。
 - REVIEW_CHECKLIST.md (100/100 レビュー基準)
 - TOPIC_BACKLOG.md (執筆候補トピック + 投稿ベストプラクティス)
 
-## Step 2. 投稿ウィンドウの確認（最初に必ず実行）
+## Step 1.5. 候補の保守（公開ゲートより先に実行）
+PUBLISHING_POLICY.md の「下限」に従い両媒体の候補を確認する。3本以下なら根拠付き候補を6本以上へ補充し、バックログだけをcommit/pushする。公開見送りの日もこの作業は行う。執筆可能な既存下書きも点検する。
+
+## Step 2. 投稿ウィンドウの確認
 ```bash
 node scripts/check-publish-window.mjs --platform qiita
 ```
@@ -62,7 +65,7 @@ WebSearch("Next.js Supabase Vercel Hono Claude 技術記事 Qiita 2026")
 2. TOPIC_BACKLOG.md の「根拠トレンド」欄に急増・急騰とあるもの
 3. 直前 3 本と被るタグが少ないもの（タグ多様性）
 
-TOPIC_BACKLOG.md に Qiita 用未執筆バックログがない場合は「ネタ切れ・追加が必要」と報告して終了。
+TOPIC_BACKLOG.md が空なら Step 1.5 の補充を実施する。根拠付き候補を用意できない場合のみ理由を報告して終了。
 
 ## Step 5. 執筆 (qiita/_drafts/<slug>.md)
 frontmatter:

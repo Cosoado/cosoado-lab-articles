@@ -20,7 +20,10 @@ Claude Code の「Scheduled Tasks」に設定する Zenn 用プロンプトの�
 - README.md / CONTENT_TEMPLATE.md / REVIEW_CHECKLIST.md / TOPIC_BACKLOG.md
 - **PUBLISHING_POLICY.md**（頻度とトピック選定の正典）
 
-## Step 2. 投稿ウィンドウの確認（最初に必ず実行）
+## Step 1.5. 候補の保守（公開ゲートより先に実行）
+PUBLISHING_POLICY.md の「下限」に従い両媒体の候補を確認する。3本以下なら根拠付き候補を6本以上へ補充し、バックログだけをcommit/pushする。公開見送りの日もこの作業は行う。執筆可能な既存下書きも点検する。
+
+## Step 2. 投稿ウィンドウの確認
 ```bash
 node scripts/check-publish-window.mjs --platform zenn
 ```
@@ -40,7 +43,7 @@ Step 2 のゲートが GO で、`articles/_drafts/` に公開待ちの下書き�
 `ls articles/ articles/_drafts/` で既存 slug を確認し、TOPIC_BACKLOG.md の
 **Zenn 用**セクションの未執筆スロットを数える（PUBLISHING_POLICY.md 1「下限」）。
 
-- 0 本 → 記事は書かず「🚨 ネタ切れ・補充が必要」を報告して終了
+- 0 本 → Step 1.5 の補充を試みたが一次資料が足りない場合のみ、理由を報告して公開見送り
 - 3 本以下 → 続行するが、報告に「⚠️ 補充推奨（残 N 本）」を明記
 
 ## Step 4. トレンドリサーチ
