@@ -3,7 +3,7 @@ title: "LP に書いた機能、grep src/ してヒットしますか？ — 個
 emoji: "📮"
 type: "idea"
 topics: ["個人開発", "マーケティング", "ux", "プロダクトマネジメント", "プロダクト開発"]
-published: true
+published: false
 ---
 
 > Cosoado Lab Blog 同時掲載: https://cosoado-lab.com/blog/peerconnect-lp-rewrite/
