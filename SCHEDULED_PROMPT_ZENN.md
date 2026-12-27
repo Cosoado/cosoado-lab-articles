@@ -20,7 +20,10 @@ Claude Code の「Scheduled Tasks」に設定する Zenn 用プロンプトの�
 - README.md / CONTENT_TEMPLATE.md / REVIEW_CHECKLIST.md / TOPIC_BACKLOG.md
 - **PUBLISHING_POLICY.md**（頻度とトピック選定の正典）
 
-## Step 2. 投稿ウィンドウの確認（最初に必ず実行）
+## Step 1.5. 候補の保守（公開ゲートより先に実行）
+PUBLISHING_POLICY.md の「下限」に従い両媒体の候補を確認する。3本以下なら根拠付き候補を6本以上へ補充し、バックログだけをcommit/pushする。公開見送りの日もこの作業は行う。執筆可能な既存下書きも点検する。
+
+## Step 2. 投稿ウィンドウの確認
 ```bash
 node scripts/check-publish-window.mjs --platform zenn
 ```
@@ -28,11 +31,19 @@ node scripts/check-publish-window.mjs --platform zenn
 Zenn と Qiita は別スケジュールで並行稼働しており、互いの投稿を見ていない。
 このゲートが媒体をまたいだ連投（スパム判定リスク）を防ぐ唯一の仕組み。
 
+## Step 2b. 公開待ちの下書きを先に昇格する（新規執筆より優先）
+Step 2 のゲートが GO で、`articles/_drafts/` に公開待ちの下書き（ゲートの出力に一覧が出る）があるなら、
+**新規を書かず、その下書きを再レビューして昇格する。** 100/100 なら 公開フロー（昇格→push）へ進み、
+昇格したらここで終了する（1 実行 1 本）。未達なら修正して再採点し、直せないものは理由を報告する。
+ゲートが SKIP で下書きだけ作った回の成果物を確実に公開するための手順。これを飛ばすと下書きが溜まり、
+公開が止まる（2026-10 に完成稿 2 本が 1 週間以上滞留した）。
+下書きの鮮度が落ちている（数値・バージョンが古い）場合は Step 7 の事実確認をやり直す。
+
 ## Step 3. バックログ残量の確認
 `ls articles/ articles/_drafts/` で既存 slug を確認し、TOPIC_BACKLOG.md の
 **Zenn 用**セクションの未執筆スロットを数える（PUBLISHING_POLICY.md 1「下限」）。
 
-- 0 本 → 記事は書かず「🚨 ネタ切れ・補充が必要」を報告して終了
+- 0 本 → Step 1.5 の補充を試みたが一次資料が足りない場合のみ、理由を報告して公開見送り
 - 3 本以下 → 続行するが、報告に「⚠️ 補充推奨（残 N 本）」を明記
 
 ## Step 4. トレンドリサーチ

@@ -27,6 +27,17 @@
 > 出典: [next.js releases](https://github.com/vercel/next.js/releases) / [supabase releases](https://github.com/supabase/supabase/releases)
 > 執筆時は該当リリースノートを WebFetch で再確認し、引用元 URL を本文に含める。
 
+### 2026-12-16 補充（一次資料を確認できる候補）
+
+| slug | トピック | 一次体験の根拠 |
+|---|---|---|
+| `article-pipeline-green-without-new-posts` | Actionsが成功しても記事は増えない：新規公開と更新を分けて監視する | 本repo scripts/post-to-qiita.mjs と check-pipeline-health.mjs。12/16の更新のみの実行を確認 |
+| `article-backlog-refill-before-empty` | 記事の自動投稿がネタ切れで止まる：残数監視と補充を分離する | 本repo 11/16以降のZenn停止、Issue #7、今回の補充。未執筆と下書きを区別 |
+| `static-blog-unsupported-markdown-fail-closed` | Markdownを黙って壊さない：未対応記法でビルドを止める設計 | Cosoado/Cosoado.github.io scripts/build-blog.py、test_build_blog.py。既存パーサーの採用判断も扱う |
+| `blog-generated-output-drift-check` | 原稿とHTMLのずれを検知する：静的ブログのcheckモード | Cosoado/Cosoado.github.io scripts/build-blog.py --check。生成と比較の範囲を実コードで確認 |
+| `commonmark-differential-test-policy` | CommonMarkとの比較テストで仕様差とバグを分ける | Cosoado/Cosoado.github.io scripts/blog-spec-vs-marked.mjs、blog-emph-vs-commonmark.mjs。既存テストを再実行 |
+| `article-publication-date-vs-update-date` | 記事の更新日時を公開日と混同しない：RSS・Git・APIの突き合わせ | 本repo scripts/check-pipeline-health.mjs。追加コミット日だけで判定する限界とpublished状態の検討 |
+
 ## Qiita 用（howto・実装手順系）
 
 ### 公開済み（選定禁止）
@@ -47,6 +58,12 @@
 
 | slug | トピック | フォーカス | 根拠トレンド |
 |---|---|---|---|
+| `github-actions-full-history-monitoring` | GitHub Actionsの履歴監視でfetch-depth: 0が必要だった理由 | Git/CI | 本repo pipeline-health.yml と git log --diff-filter=A。浅いcloneとの差を再現 |
+| `jst-calendar-day-scheduling-gate` | 週1投稿が数分差でスキップされる：JSTの暦日で判定する | JavaScript/日時 | 本repo check-publish-window.mjs のJST日付差。日付境界の再現例 |
+| `article-backlog-slug-dedup` | 記事候補の重複を4ディレクトリ横断で除外する | Node.js/自動化 | 本repo check-pipeline-health.mjs。Zenn/Qiitaと下書きの集合演算 |
+| `python-frontmatter-bom-validation` | MarkdownのBOMでfrontmatterが読めない：Pythonで入口を検証する | Python/Markdown | Cosoado/Cosoado.github.io scripts/blogmeta.py と build-blog.py のBOM拒否 |
+| `static-site-sitemap-lastmod-content` | sitemapのlastmodをビルド時刻で一律更新しない | Python/SEO | Cosoado/Cosoado.github.io scripts/sitemap-lastmod.py。変更検知の実装と限界を確認 |
+| `github-actions-health-single-issue` | 監視の警告Issueを増やさない：1件を更新・解消するActions | GitHub Actions/監視 | 本repo pipeline-health.yml。権限とconcurrency、検索失敗時を確認 |
 | `nextjs15-fetch-cache-migration` | Next.js 14→15 の fetch キャッシュ破壊的変更と最小移行チェックリスト | App Router | Next.js 15 GA、Qiita で移行記事が急増 |
 | `claude-code-personal-dev-loop` | Claude Code で個人開発のコード→レビュー→デプロイを自走させて1ヶ月経った話 | AI/個人開発 | ClaudeCodeタグがQiitaで急増中（2026年最熱） |
 | `hono-vercel-edge-api-split` | Next.js から重い API を Hono + Edge Functions に切り出す最小構成 | Edge/API | Hono が Express 後継として急速に普及 |
@@ -73,8 +90,7 @@
 
 ## 追加方針
 
-残スロットが **3 本以下で警告、0 本で執筆せず通知して終了**（PUBLISHING_POLICY.md 1「下限」）。
-枯渇を検知したら、GitHub の release notes / trending / 高コメント issue から再収集して補充する。
+各媒体の未執筆候補が3本以下なら、公開ウィンドウに関係なく実装・運用記録から6本以上へ補充する。詳細は PUBLISHING_POLICY.md。根拠を確認できない候補で水増ししない。
 
 ## 投稿ベストプラクティス（バン対策）
 
@@ -92,6 +108,8 @@
 > 曜日は Claude Code の Scheduled Tasks 設定側で決まる。ここで曜日を断定しないこと。
 
 ## 補充履歴
+
+- 2026-12-16: Zenn 6件・Qiita 6件を追加。上記の根拠はコード・運用記録であり、検索人気の実測ではない。執筆時にソース、再現結果、既存本文との重複を確認し採点する。成果の数値・体験・最新仕様をタイトルから逆算して捏造しない。
 
 - 2026-09-05: 再度ネタ切れ（全 9 件公開済み）のため 10 件補充。
   トレンド分析（WebSearch）を実施し、2026 年 Qiita で急増中の
