@@ -12,6 +12,7 @@
 //   2. SEO: タイトル長 / topics or tags 数 / 本文長 / 外部リンク有無
 //   3. Secret スキャン: API key, JWT, DB URL, 個人情報パターン
 //   4. クロスポスト: canonical 注記の有無（warn）
+//   5. タグの使用件数: scripts/tag-stats.json で min_count 未満・未計測なら Major
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +22,41 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 
 const ALLOWED_EMAIL = 'cosoadooo@gmail.com';
+
+// Zenn topics / Qiita tags の使用件数 (node scripts/measure-tags.mjs で更新)。
+// 誰も検索しないタグ (例: Zenn の "景表法" 1 件 / "idempotent" 1 件) で記事が埋もれるのを防ぐ。
+const TAG_STATS = loadTagStats();
+
+function loadTagStats() {
+  const file = path.join(__dirname, 'tag-stats.json');
+  const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  let stats;
+  try {
+    stats = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    console.error(`scripts/tag-stats.json を読めない: ${e.message}`);
+    process.exit(1);
+  }
+  if (!isObject(stats)) {
+    console.error('scripts/tag-stats.json が壊れている: 中身がオブジェクトでない');
+    process.exit(1);
+  }
+  const isCount = v => Number.isInteger(v) && v >= 0;
+  const broken = [
+    !Number.isInteger(stats.min_count) && 'min_count が整数でない',
+    !isObject(stats.zenn) && 'zenn がオブジェクトでない',
+    !isObject(stats.qiita) && 'qiita がオブジェクトでない',
+    isObject(stats.zenn) && !Object.values(stats.zenn).every(isCount) && 'zenn に 0 以上の整数でない件数がある',
+    isObject(stats.qiita) && !Object.values(stats.qiita).every(isCount) && 'qiita に 0 以上の整数でない件数がある',
+    !(isObject(stats.exceptions) && isObject(stats.exceptions.zenn) && isObject(stats.exceptions.qiita)) &&
+      'exceptions.zenn / exceptions.qiita がオブジェクトでない',
+  ].filter(Boolean);
+  if (broken.length > 0) {
+    console.error(`scripts/tag-stats.json が壊れている: ${broken.join(' / ')}`);
+    process.exit(1);
+  }
+  return stats;
+}
 
 // 既知の secret/PII パターン（誤検出より見落とし防止優先）
 const SECRET_PATTERNS = [
@@ -112,6 +148,21 @@ function checkSecrets(text, addIssue) {
   }
 }
 
+function checkTagPopularity(kind, tags, addIssue) {
+  const counts = TAG_STATS[kind];
+  const exceptions = TAG_STATS.exceptions[kind];
+  for (const tag of tags) {
+    const key = kind === 'zenn' ? String(tag).toLowerCase() : String(tag);
+    if (Object.hasOwn(exceptions, key)) continue;
+    const n = counts[key];
+    if (n === undefined) {
+      addIssue('MAJOR', `${kind} tag "${tag}" is unmeasured (run: node scripts/measure-tags.mjs ${kind}:${tag})`);
+    } else if (n < TAG_STATS.min_count) {
+      addIssue('MAJOR', `${kind} tag "${tag}" has only ${n} articles (< ${TAG_STATS.min_count}); pick a tag people actually follow`);
+    }
+  }
+}
+
 function checkZennFrontmatter(meta, body, addIssue) {
   if (!meta) return addIssue('CRITICAL', 'Missing frontmatter');
   const required = ['title', 'emoji', 'type', 'topics', 'published'];
@@ -130,6 +181,7 @@ function checkZennFrontmatter(meta, body, addIssue) {
     const t = Array.isArray(meta.topics) ? meta.topics : [];
     if (t.length === 0) addIssue('MAJOR', 'topics is empty (lose tag-based discovery)');
     if (t.length > 5) addIssue('CRITICAL', `topics has ${t.length} items (Zenn limit is 5)`);
+    checkTagPopularity('zenn', t, addIssue);
   }
   if (meta.emoji) {
     const eLen = [...meta.emoji].length;
@@ -152,6 +204,7 @@ function checkQiitaFrontmatter(meta, body, addIssue) {
     const t = Array.isArray(meta.tags) ? meta.tags : [];
     if (t.length === 0) addIssue('MAJOR', 'tags is empty (lose Qiita tag-based discovery)');
     if (t.length > 5) addIssue('CRITICAL', `tags has ${t.length} items (Qiita limit is 5)`);
+    checkTagPopularity('qiita', t, addIssue);
   }
 }
 
@@ -180,6 +233,17 @@ function checkSeoBody(body, addIssue) {
   // canonical / cross-post note
   const hasCanonicalNote = /(本記事は|cross-?post|canonical|同時掲載)/i.test(body);
   if (!hasCanonicalNote) addIssue('MINOR', 'No canonical / cross-post note found (recommended for SEO when cross-posting)');
+
+  // 2026-09-05: canonical 注記はあるが URL が入っていないケースを検出する。
+  // smooth-weighted-round-robin-rotation.md が「公開でき次第このブロックにリンクを
+  // 追記します」というプレースホルダのまま公開されていた (他 14 本は実 URL 入り)。
+  // cross-post の canonical が機能せず重複コンテンツ扱いになるため MAJOR。
+  const noteLines = body.split('\n')
+    .map(l => l.trim())
+    .filter(l => /^(>|本記事は)/.test(l) && /(本記事は|同時掲載|canonical|cross-?post)/i.test(l));
+  if (noteLines.length > 0 && !noteLines.some(l => /https?:\/\//.test(l))) {
+    addIssue('MAJOR', `Canonical note has no URL (placeholder left in?): "${noteLines[0].slice(0, 48)}…"`);
+  }
 }
 
 // 2026-06-07: Qiita が `supabase-cli-db-push-migration-flow` を spam 判定 (非公開化) +
@@ -229,7 +293,30 @@ function checkPromoFooter(body, addIssue) {
   }
 }
 
-function validateFile(fpath, kind, isDraft) {
+// 2026-09-05: 文字数レンジ (REVIEW_CHECKLIST.md 1-1) を自己レビュー任せにすると守られない。
+// 実例: qiita/gha-claude-api-pr-review.md が上限 3,000 字に対し 5,128 字 (71% 超) で
+// 「score 100/100」として公開された。プロンプトは 0 Major を要求するので、
+// _drafts/ 段階で MAJOR として機械的に止める。
+//
+// 対象は「まだ公開されていない draft」のみ:
+//   - 公開済み記事は遡って短縮しない (permalink / SEO を壊す利益がない)
+//   - promote 後に残った同名の draft も、公開済みなので対象外
+const LENGTH_TARGET = { zenn: [2000, 4000], qiita: [1500, 3000] };
+
+function checkLengthTarget(body, kind, addIssue) {
+  const range = LENGTH_TARGET[kind];
+  if (!range) return;
+  const [lo, hi] = range;
+  const len = [...body].length;
+  if (len > hi) {
+    const over = Math.round((len / hi - 1) * 100);
+    addIssue('MAJOR',
+      `Body is ${len} chars (${kind} target ${lo}-${hi}, ${over}% over upper bound). ` +
+      `See REVIEW_CHECKLIST.md 1-1 for the graduated score.`);
+  }
+}
+
+function validateFile(fpath, kind, isDraft, publishedSlugs = new Set()) {
   const issues = [];
   const addIssue = (level, msg) => issues.push({ level, msg });
   const raw = fs.readFileSync(fpath, 'utf8');
@@ -239,6 +326,10 @@ function validateFile(fpath, kind, isDraft) {
   if (kind === 'qiita') checkQiitaFrontmatter(meta, body, addIssue);
   checkSeoBody(body || '', addIssue);
   if (kind === 'qiita') checkPromoFooter(body || '', addIssue);
+  const slug = path.basename(fpath, '.md');
+  if (isDraft && !publishedSlugs.has(slug)) {
+    checkLengthTarget(body || '', kind, addIssue);
+  }
   return { fpath, kind, isDraft, issues };
 }
 
@@ -250,13 +341,18 @@ function main() {
     ...listMarkdown(path.join(REPO_ROOT, 'qiita', '_drafts')).map(p => ({ p, kind: 'qiita', isDraft: true })),
   ];
 
+  // 公開済み slug (articles/ と qiita/ の直下)。draft の文字数チェックの除外に使う。
+  const publishedSlugs = new Set(
+    targets.filter(t => !t.isDraft).map(t => path.basename(t.p, '.md'))
+  );
+
   let critical = 0;
   let major = 0;
   let minor = 0;
   let publishCritical = 0;
 
   for (const { p, kind, isDraft } of targets) {
-    const r = validateFile(p, kind, isDraft);
+    const r = validateFile(p, kind, isDraft, publishedSlugs);
     if (r.issues.length === 0) {
       console.log(`OK  ${path.relative(REPO_ROOT, p)}`);
       continue;
